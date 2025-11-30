@@ -8,32 +8,22 @@ import { ArrowLeft, CheckCircle, Clock, XCircle, Building2, FileText, Download, 
 
 interface Application {
   id: string;
-  jobId: string;
-  candidateId: string;
-  candidateName: string;
-  resume: {
-    fileName: string;
-    fileData: string;
-    fileType: string;
-  };
-  details: {
-    fullName: string;
-    email: string;
-    phone: string;
-    experience: string;
-    coverLetter: string;
-  };
+  job_id: string;
+  candidate_id: string;
+  candidate_name: string;
+  resume_url: string | null;
+  details: any;
   status: 'pending' | 'accepted' | 'rejected';
-  createdAt: string;
-  escrowContractId: string | null;
-  contractAccepted?: boolean;
-  contractAcceptedAt?: string;
+  created_at: string;
+  escrow_contract_id: string | null;
+  contract_accepted?: boolean;
+  contract_accepted_at?: string;
 }
 
 interface Job {
   id: string;
   title: string;
-  company: string;
+  company_name: string;
   location: string;
   salary: string;
 }
@@ -64,7 +54,7 @@ export default function MyApplicationsPage() {
   const fetchData = async () => {
     try {
       const [appsRes, jobsRes, escrowRes, paymentsRes] = await Promise.all([
-        fetch('/api/applications'),
+        fetch(`/api/applications?candidateId=${user?.id}`),
         fetch('/api/jobs'),
         fetch('/api/escrow'),
         fetch(`/api/payments?candidateId=${user?.id}`),
@@ -78,7 +68,7 @@ export default function MyApplicationsPage() {
 
         // Filter applications for this candidate
         const candidateApps = allApps.filter(
-          (app: Application) => app.candidateId === user?.id
+          (app: Application) => app.candidate_id === user?.id
         );
 
         setApplications(candidateApps);
@@ -175,14 +165,14 @@ export default function MyApplicationsPage() {
         ) : applications.length > 0 ? (
           <div className="space-y-4 animate-fadeInUp" style={{ animationDelay: '0.2s' }}>
             {applications.map(app => {
-              const job = getJobDetails(app.jobId);
+              const job = getJobDetails(app.job_id);
               return (
                 <div key={app.id} className="glass-dark rounded-xl p-6 hover:border-primary-500/50 transition-all">
                   <div className="flex items-start justify-between mb-4">
                     <div className="flex-1">
                       <div className="flex items-center gap-3 mb-2">
                         <Building2 size={20} className="text-primary-400" />
-                        <h3 className="text-2xl font-bold text-white">{job?.company || 'Unknown Company'}</h3>
+                        <h3 className="text-2xl font-bold text-white">{job?.company_name || 'Unknown Company'}</h3>
                       </div>
                       <p className="text-lg text-primary-300 mb-2">{job?.title || 'Unknown Position'}</p>
                       <div className="flex gap-4 text-sm text-dark-300">
@@ -191,10 +181,10 @@ export default function MyApplicationsPage() {
                       </div>
                     </div>
                     <div className={`flex items-center gap-2 px-4 py-2 rounded-full font-bold capitalize ${
-                      app.contractAccepted ? 'bg-green-500/20 text-green-300' : getStatusColor(app.status)
+                      app.contract_accepted ? 'bg-green-500/20 text-green-300' : getStatusColor(app.status)
                     }`}>
-                      {app.contractAccepted ? <CheckCircle size={16} /> : getStatusIcon(app.status)}
-                      {app.contractAccepted ? 'Hired' : app.status}
+                      {app.contract_accepted ? <CheckCircle size={16} /> : getStatusIcon(app.status)}
+                      {app.contract_accepted ? 'Hired' : app.status}
                     </div>
                   </div>
 
@@ -202,7 +192,7 @@ export default function MyApplicationsPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs sm:text-sm">
                       <div className="bg-dark-800/30 p-2 sm:p-3 rounded">
                         <p className="text-dark-400 text-xs">Applied On</p>
-                        <p className="text-white font-bold truncate">{new Date(app.createdAt).toLocaleDateString()}</p>
+                        <p className="text-white font-bold truncate">{new Date(app.created_at).toLocaleDateString()}</p>
                       </div>
                       <div className="bg-dark-800/30 p-2 sm:p-3 rounded">
                         <p className="text-dark-400 text-xs">Your Email</p>
@@ -212,10 +202,10 @@ export default function MyApplicationsPage() {
                         <p className="text-dark-400 text-xs">Experience</p>
                         <p className="text-white font-bold">{app.details.experience || 'N/A'}</p>
                       </div>
-                      {app.status === 'accepted' && app.escrowContractId && (
+                      {app.status === 'accepted' && app.escrow_contract_id && (
                         <div className="bg-dark-800/30 p-2 sm:p-3 rounded">
                           <p className="text-dark-400 text-xs">Escrow</p>
-                          <p className="text-green-400 font-bold text-xs truncate">{app.escrowContractId.slice(0, 8)}...</p>
+                          <p className="text-green-400 font-bold text-xs truncate">{app.escrow_contract_id.slice(0, 8)}...</p>
                         </div>
                       )}
                     </div>
@@ -230,13 +220,13 @@ export default function MyApplicationsPage() {
 
                   {app.status === 'accepted' && (
                     <div className="mt-4 p-4 bg-green-500/10 border border-green-500/30 rounded-lg">
-                      {app.escrowContractId && !app.contractAccepted ? (
+                      {app.escrow_contract_id && !app.contract_accepted ? (
                         <>
                           <p className="text-green-300 font-bold">📋 Please accept this contract for selection</p>
                           <p className="text-green-300 text-sm mt-2">Review the contract details and click accept to proceed with this opportunity.</p>
                           <div className="mt-3 flex gap-2 flex-wrap">
                             <button
-                              onClick={() => router.push(`/escrow-view/${app.escrowContractId}`)}
+                              onClick={() => router.push(`/escrow-view/${app.escrow_contract_id}`)}
                               className="flex-1 py-2 px-4 bg-primary-500/20 hover:bg-primary-500/30 text-primary-300 rounded-lg transition-all flex items-center justify-center gap-2 text-sm font-bold"
                             >
                               <FileText size={16} />
@@ -246,7 +236,7 @@ export default function MyApplicationsPage() {
                               onClick={() => {
                                 const element = document.createElement('a');
                                 element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent('Contract details'));
-                                element.setAttribute('download', `contract_${app.escrowContractId}.txt`);
+                                element.setAttribute('download', `contract_${app.escrow_contract_id}.txt`);
                                 element.style.display = 'none';
                                 document.body.appendChild(element);
                                 element.click();
@@ -266,8 +256,8 @@ export default function MyApplicationsPage() {
                                     headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify({
                                       id: app.id,
-                                      contractAccepted: true,
-                                      contractAcceptedAt: new Date().toISOString(),
+                                      contract_accepted: true,
+                                      contract_accepted_at: new Date().toISOString(),
                                     }),
                                   });
 
@@ -277,7 +267,7 @@ export default function MyApplicationsPage() {
                                       method: 'PUT',
                                       headers: { 'Content-Type': 'application/json' },
                                       body: JSON.stringify({
-                                        id: app.escrowContractId,
+                                        id: app.escrow_contract_id,
                                         confirmationStatus: 'confirmed',
                                       }),
                                     });
@@ -296,38 +286,38 @@ export default function MyApplicationsPage() {
                               ✓ Accept
                             </button>
                             <button
-                              onClick={() => router.push(`/escrow-view/${app.escrowContractId}`)}
+                              onClick={() => router.push(`/escrow-view/${app.escrow_contract_id}`)}
                               className="flex-1 py-2 px-4 bg-red-500/20 hover:bg-red-500/30 text-red-300 rounded-lg transition-all flex items-center justify-center gap-2 text-sm font-bold"
                             >
                               ✗ Reject
                             </button>
                           </div>
                         </>
-                      ) : app.contractAccepted ? (
+                      ) : app.contract_accepted ? (
                         <>
                           <p className="text-green-300 font-bold mb-4">✓ Congratulations! You have been hired.</p>
-                          {app.escrowContractId && (() => {
-                            const escrow = getEscrowDetails(app.escrowContractId);
+                          {app.escrow_contract_id && (() => {
+                            const escrow = getEscrowDetails(app.escrow_contract_id);
                             return escrow ? (
                               <div className="space-y-3">
                                 <div className="grid grid-cols-3 gap-3 text-sm">
                                   <div className="bg-dark-800/50 p-3 rounded-lg">
                                     <p className="text-dark-400 text-xs">Start Date</p>
-                                    <p className="text-white font-bold">{new Date(escrow.startDate).toLocaleDateString()}</p>
+                                    <p className="text-white font-bold">{new Date(escrow.start_date).toLocaleDateString()}</p>
                                   </div>
                                   <div className="bg-dark-800/50 p-3 rounded-lg">
                                     <p className="text-dark-400 text-xs">End Date</p>
-                                    <p className="text-white font-bold">{new Date(escrow.endDate).toLocaleDateString()}</p>
+                                    <p className="text-white font-bold">{new Date(escrow.end_date).toLocaleDateString()}</p>
                                   </div>
                                   <div className="bg-dark-800/50 p-3 rounded-lg">
                                     <p className="text-dark-400 text-xs">Days Left</p>
-                                    <p className="text-white font-bold">{calculateDaysRemaining(escrow.endDate)} days</p>
+                                    <p className="text-white font-bold">{calculateDaysRemaining(escrow.end_date)} days</p>
                                   </div>
                                 </div>
                                 <button
                                   onClick={() => {
                                     const element = document.createElement('a');
-                                    element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(`Contract Details\n\nJob: ${escrow.jobTitle}\nAmount: ${escrow.amount} ${escrow.currency}\nStart: ${new Date(escrow.startDate).toLocaleDateString()}\nEnd: ${new Date(escrow.endDate).toLocaleDateString()}\n\nDescription: ${escrow.description}\n\nTerms: ${escrow.terms}`));
+                                    element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(`Contract Details\n\nJob: ${escrow.job_title}\nAmount: ${escrow.amount} ${escrow.currency}\nStart: ${new Date(escrow.start_date).toLocaleDateString()}\nEnd: ${new Date(escrow.end_date).toLocaleDateString()}\n\nDescription: ${escrow.description}\n\nTerms: ${escrow.terms}`));
                                     element.setAttribute('download', `contract_${escrow.id}.txt`);
                                     element.style.display = 'none';
                                     document.body.appendChild(element);
@@ -342,7 +332,7 @@ export default function MyApplicationsPage() {
 
                                 {/* Payment History */}
                                 {(() => {
-                                  const escrowPayments = payments.filter(p => p.escrowId === escrow.id);
+                                  const escrowPayments = payments.filter(p => p.escrow_id === escrow.id);
                                   return escrowPayments.length > 0 ? (
                                     <div className="mt-4 p-4 bg-green-500/10 border border-green-500/30 rounded-lg">
                                       <div className="flex items-center gap-2 mb-3">
@@ -355,8 +345,8 @@ export default function MyApplicationsPage() {
                                             <span className="text-white font-bold">{payment.amount} {payment.currency}</span>
                                             <span className="text-xs bg-green-500/20 text-green-300 px-2 py-1 rounded">Completed</span>
                                           </div>
-                                          <p className="text-dark-400 text-xs mb-2">Transaction: {payment.transactionHash?.slice(0, 16)}...</p>
-                                          <p className="text-dark-400 text-xs">Received: {new Date(payment.updatedAt).toLocaleString()}</p>
+                                          <p className="text-dark-400 text-xs mb-2">Transaction: {payment.transaction_hash?.slice(0, 16)}...</p>
+                                          <p className="text-dark-400 text-xs">Received: {new Date(payment.updated_at).toLocaleString()}</p>
                                         </div>
                                       ))}
                                     </div>

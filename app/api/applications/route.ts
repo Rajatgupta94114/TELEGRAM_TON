@@ -1,4 +1,4 @@
-import { getApplications, saveApplications } from '@/lib/db';
+import { getApplicationsByJob, getApplicationsByCandidate, getAllApplications, createApplication, updateApplication } from '@/lib/supabase';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function GET(request: NextRequest) {
@@ -7,16 +7,18 @@ export async function GET(request: NextRequest) {
     const jobId = searchParams.get('jobId');
     const candidateId = searchParams.get('candidateId');
 
-    const applications = getApplications();
-
     if (jobId) {
-      return NextResponse.json(applications.filter((a: any) => a.jobId === jobId));
+      const applications = await getApplicationsByJob(jobId);
+      return NextResponse.json(applications);
     }
 
     if (candidateId) {
-      return NextResponse.json(applications.filter((a: any) => a.candidateId === candidateId));
+      const applications = await getApplicationsByCandidate(candidateId);
+      return NextResponse.json(applications);
     }
 
+    // Return all applications if no filters provided
+    const applications = await getAllApplications();
     return NextResponse.json(applications);
   } catch (error) {
     console.error('Error fetching applications:', error);
@@ -27,27 +29,20 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { jobId, candidateId, candidateName, resume, details, status = 'pending' } = body;
+    const { jobId, candidateId, candidateName, details, status = 'pending' } = body;
 
     if (!jobId || !candidateId) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const applications = getApplications();
-    const newApplication = {
-      id: Date.now().toString(),
-      jobId,
-      candidateId,
-      candidateName,
-      resume,
-      details,
+    const newApplication = await createApplication({
+      job_id: jobId,
+      candidate_id: candidateId,
+      candidate_name: candidateName,
+      resume_url: null,
+      details: details || {},
       status,
-      createdAt: new Date().toISOString(),
-      escrowContractId: null,
-    };
-
-    applications.push(newApplication);
-    saveApplications(applications);
+    });
 
     return NextResponse.json(newApplication, { status: 201 });
   } catch (error) {
@@ -59,27 +54,23 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   try {
     const body = await request.json();
-    const { id, status, escrowContractId, contractAccepted, contractAcceptedAt } = body;
+    const { id, status, escrowContractId, escrow_contract_id, contractAccepted, contract_accepted, contractAcceptedAt, contract_accepted_at } = body;
 
     if (!id) {
       return NextResponse.json({ error: 'Missing application id' }, { status: 400 });
     }
 
-    const applications = getApplications() as any[];
-    const index = applications.findIndex((a: any) => a.id === id);
+    const updates: any = {};
+    if (status) updates.status = status;
+    if (escrowContractId) updates.escrow_contract_id = escrowContractId;
+    if (escrow_contract_id) updates.escrow_contract_id = escrow_contract_id;
+    if (contractAccepted !== undefined) updates.contract_accepted = contractAccepted;
+    if (contract_accepted !== undefined) updates.contract_accepted = contract_accepted;
+    if (contractAcceptedAt) updates.contract_accepted_at = contractAcceptedAt;
+    if (contract_accepted_at) updates.contract_accepted_at = contract_accepted_at;
 
-    if (index === -1) {
-      return NextResponse.json({ error: 'Application not found' }, { status: 404 });
-    }
-
-    const app = applications[index] as any;
-    if (status) app.status = status;
-    if (escrowContractId) app.escrowContractId = escrowContractId;
-    if (contractAccepted !== undefined) app.contractAccepted = contractAccepted;
-    if (contractAcceptedAt) app.contractAcceptedAt = contractAcceptedAt;
-
-    saveApplications(applications);
-    return NextResponse.json(app);
+    const updatedApplication = await updateApplication(id, updates);
+    return NextResponse.json(updatedApplication);
   } catch (error) {
     console.error('Error updating application:', error);
     return NextResponse.json({ error: 'Failed to update application' }, { status: 500 });

@@ -1,9 +1,9 @@
-import { getUsers, saveUsers } from '@/lib/db';
+import { getUserByEmail, createUser, updateUser } from '@/lib/supabase';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(request: NextRequest) {
   try {
-    const { username, walletAddress, role } = await request.json();
+    const { username, walletAddress, role, email } = await request.json();
 
     if (!username || !role) {
       return NextResponse.json(
@@ -12,37 +12,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const users = getUsers() as any[];
-    
-    // Check if user exists
-    const existingUser = users.find((u: any) => u.username === username) as any;
+    // Use email if provided, otherwise generate from username
+    const userEmail = email || `${username.toLowerCase().replace(/\s+/g, '.')}@jobezzy.local`;
 
-    let user;
-    if (existingUser) {
+    // Check if user exists by email
+    let user = await getUserByEmail(userEmail).catch(() => null);
+
+    if (user) {
       // Update wallet if provided
-      if (walletAddress) {
-        existingUser.walletAddress = walletAddress;
-        saveUsers(users);
+      if (walletAddress && walletAddress !== user.wallet_address) {
+        user = await updateUser(user.id, { wallet_address: walletAddress });
       }
-      user = existingUser;
     } else {
       // Create new user
-      const userId = `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      const newUser = {
-        id: userId,
+      user = await createUser({
+        email: userEmail,
         name: username,
-        username: username,
-        role: role,
-        walletAddress: walletAddress || null,
-        rating: 0,
-        pointsBalance: 0,
-        kycStatus: 'pending',
-        createdAt: new Date().toISOString(),
-      };
-      
-      users.push(newUser);
-      saveUsers(users);
-      user = newUser;
+        role: role as 'company' | 'candidate',
+        wallet_address: walletAddress || undefined,
+        kyc_status: 'pending',
+      });
     }
 
     return NextResponse.json(user);

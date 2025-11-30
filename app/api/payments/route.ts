@@ -1,33 +1,29 @@
+import { getPaymentsByEscrow, createPayment, updatePayment } from '@/lib/supabase';
 import { NextRequest, NextResponse } from 'next/server';
-import { getPayments, savePayments } from '@/lib/db';
 
 export async function GET(request: NextRequest) {
   try {
     const escrowId = request.nextUrl.searchParams.get('escrowId');
-    const companyId = request.nextUrl.searchParams.get('companyId');
     const candidateId = request.nextUrl.searchParams.get('candidateId');
     
-    const payments = getPayments();
-
     if (escrowId) {
-      return NextResponse.json(
-        payments.filter((p: any) => p.escrowId === escrowId)
-      );
-    }
-
-    if (companyId) {
-      return NextResponse.json(
-        payments.filter((p: any) => p.companyId === companyId)
-      );
+      const payments = await getPaymentsByEscrow(escrowId);
+      return NextResponse.json(payments);
     }
 
     if (candidateId) {
-      return NextResponse.json(
-        payments.filter((p: any) => p.candidateId === candidateId)
-      );
+      // Fetch all payments and filter by candidateId
+      const { data, error } = await require('@/lib/supabase').supabase
+        .from('payments')
+        .select('*')
+        .eq('candidate_id', candidateId)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return NextResponse.json(data || []);
     }
 
-    return NextResponse.json(payments);
+    return NextResponse.json([]);
   } catch (error) {
     console.error('Error fetching payments:', error);
     return NextResponse.json({ error: 'Failed to fetch payments' }, { status: 500 });
@@ -55,24 +51,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const payments = getPayments();
-
-    const newPayment = {
-      id: `payment_${Date.now()}`,
-      escrowId,
-      companyId,
-      candidateId,
+    const newPayment = await createPayment({
+      escrow_id: escrowId,
+      company_id: companyId,
+      candidate_id: candidateId,
       amount,
       currency: currency || 'TON',
-      candidateWalletAddress: candidateWalletAddress || null,
-      transactionHash: transactionHash || null,
-      status, // pending, wallet_requested, wallet_received, completed, failed
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    payments.push(newPayment);
-    savePayments(payments);
+      candidate_wallet_address: candidateWalletAddress || null,
+      transaction_hash: transactionHash || null,
+      status,
+    });
 
     return NextResponse.json(newPayment, { status: 201 });
   } catch (error) {
@@ -90,22 +78,13 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Missing payment id' }, { status: 400 });
     }
 
-    const payments = getPayments() as any[];
-    const index = payments.findIndex((p: any) => p.id === id);
+    const updates: any = {};
+    if (status) updates.status = status;
+    if (candidateWalletAddress) updates.candidate_wallet_address = candidateWalletAddress;
+    if (transactionHash) updates.transaction_hash = transactionHash;
 
-    if (index === -1) {
-      return NextResponse.json({ error: 'Payment not found' }, { status: 404 });
-    }
-
-    const payment = payments[index] as any;
-    if (status) payment.status = status;
-    if (candidateWalletAddress) payment.candidateWalletAddress = candidateWalletAddress;
-    if (transactionHash) payment.transactionHash = transactionHash;
-
-    payment.updatedAt = new Date().toISOString();
-
-    savePayments(payments);
-    return NextResponse.json(payment);
+    const updatedPayment = await updatePayment(id, updates);
+    return NextResponse.json(updatedPayment);
   } catch (error) {
     console.error('Error updating payment:', error);
     return NextResponse.json({ error: 'Failed to update payment' }, { status: 500 });

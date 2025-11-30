@@ -1,16 +1,16 @@
-import { getUsers } from '@/lib/db';
+import { getAllUsers } from '@/lib/supabase';
 import { NextResponse } from 'next/server';
 
 export async function GET() {
   try {
-    const users = getUsers();
+    const users = await getAllUsers();
     // Return only necessary fields
     const publicUsers = users.map((u: any) => ({
       id: u.id,
       name: u.name,
       role: u.role,
       rating: u.rating,
-      pointsBalance: u.pointsBalance,
+      points_balance: u.points_balance,
     }));
     return NextResponse.json(publicUsers);
   } catch (error) {

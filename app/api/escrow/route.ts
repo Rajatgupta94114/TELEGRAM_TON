@@ -1,15 +1,14 @@
+import { getAllEscrow, createEscrow, updateEscrow } from '@/lib/supabase';
 import { NextRequest, NextResponse } from 'next/server';
-import { getEscrows, saveEscrows } from '@/lib/db';
 
 export async function GET(request: NextRequest) {
   try {
     const applicationId = request.nextUrl.searchParams.get('applicationId');
-    const escrows = getEscrows();
+    const escrows = await getAllEscrow();
 
     if (applicationId) {
-      return NextResponse.json(
-        escrows.find((e: any) => e.applicationId === applicationId) || null
-      );
+      const escrow = escrows.find((e: any) => e.application_id === applicationId);
+      return NextResponse.json(escrow || null);
     }
 
     return NextResponse.json(escrows);
@@ -42,34 +41,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const escrows = getEscrows();
-
-    // Check if escrow already exists
-    const existingEscrow = escrows.find((e: any) => e.applicationId === applicationId);
-    if (existingEscrow) {
-      return NextResponse.json(existingEscrow);
-    }
-
-    const newEscrow = {
-      id: `escrow_${Date.now()}`,
-      applicationId,
-      companyId,
-      candidateId,
-      jobTitle,
-      startDate,
-      endDate,
+    const newEscrow = await createEscrow({
+      application_id: applicationId,
+      company_id: companyId,
+      candidate_id: candidateId,
+      job_title: jobTitle,
+      start_date: startDate,
+      end_date: endDate,
       amount,
       currency: currency || 'TON',
       description,
       terms,
       status: 'active',
-      confirmationStatus: 'pending', // pending, confirmed
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    escrows.push(newEscrow);
-    saveEscrows(escrows);
+      confirmation_status: 'pending',
+    });
 
     return NextResponse.json(newEscrow, { status: 201 });
   } catch (error) {
@@ -87,30 +72,13 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Missing escrow id' }, { status: 400 });
     }
 
-    const escrows = getEscrows() as any[];
-    const index = escrows.findIndex((e: any) => e.id === id);
+    const updates: any = {};
+    if (status) updates.status = status;
+    if (confirmationStatus) updates.confirmation_status = confirmationStatus;
+    if (paymentStatus) updates.payment_status = paymentStatus;
 
-    if (index === -1) {
-      return NextResponse.json({ error: 'Escrow not found' }, { status: 404 });
-    }
-
-    const escrow = escrows[index] as any;
-    if (status) {
-      escrow.status = status;
-    }
-
-    if (confirmationStatus) {
-      escrow.confirmationStatus = confirmationStatus;
-    }
-
-    if (paymentStatus) {
-      escrow.paymentStatus = paymentStatus;
-    }
-
-    escrow.updatedAt = new Date().toISOString();
-
-    saveEscrows(escrows);
-    return NextResponse.json(escrow);
+    const updatedEscrow = await updateEscrow(id, updates);
+    return NextResponse.json(updatedEscrow);
   } catch (error) {
     console.error('Error updating escrow:', error);
     return NextResponse.json({ error: 'Failed to update escrow' }, { status: 500 });

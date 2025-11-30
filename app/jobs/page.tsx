@@ -11,14 +11,13 @@ interface Job {
   id: string;
   title: string;
   description: string;
-  company: string;
+  company_name: string;
   location: string;
   salary: string;
   skills: string[];
-  jobType: string;
-  createdBy: string;
-  createdAt: string;
-  applicants: number;
+  job_type: string;
+  company_id: string;
+  created_at: string;
 }
 
 export default function JobsPage() {
@@ -48,13 +47,13 @@ export default function JobsPage() {
   let roleFilteredJobs = jobs;
   if (user?.role === 'company') {
     // Company only sees their own jobs
-    roleFilteredJobs = jobs.filter(job => job.createdBy === user?.id);
+    roleFilteredJobs = jobs.filter(job => job.company_id === user?.id);
   }
   // Candidates see all jobs
 
   const filteredJobs = roleFilteredJobs.filter(job =>
     job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    job.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    job.company_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     job.skills.some(skill => skill.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
@@ -122,10 +121,10 @@ export default function JobsPage() {
                     <h3 className="font-bold text-lg text-white group-hover:text-primary-300 transition-colors">
                       {job.title}
                     </h3>
-                    <p className="text-sm text-dark-400">{job.company}</p>
+                    <p className="text-sm text-dark-400">{job.company_name}</p>
                   </div>
                   <span className="px-3 py-1 rounded-full bg-primary-500/20 text-primary-300 text-xs font-medium capitalize">
-                    {job.jobType}
+                    {job.job_type}
                   </span>
                 </div>
 

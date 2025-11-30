@@ -8,45 +8,48 @@ import { ArrowLeft, Download, CheckCircle, Clock, FileText } from 'lucide-react'
 
 interface Application {
   id: string;
-  jobId: string;
-  candidateId: string;
-  candidateName: string;
-  resume: {
-    fileName: string;
-    fileData: string;
-    fileType: string;
-  };
-  details: {
-    fullName: string;
-    email: string;
-    phone: string;
-    experience: string;
-    coverLetter: string;
-  };
+  job_id: string;
+  candidate_id: string;
+  candidate_name: string;
+  resume_url: string | null;
+  details: any;
   status: 'pending' | 'accepted' | 'rejected';
-  createdAt: string;
-  escrowContractId: string | null;
-  contractAccepted?: boolean;
-  contractAcceptedAt?: string;
+  created_at: string;
+  escrow_contract_id: string | null;
+  contract_accepted?: boolean;
+  contract_accepted_at?: string;
+  escrow_cost: number;
+  contract_rejected?: boolean;
+  contract_rejected_at?: string;
 }
 
 interface Job {
   id: string;
   title: string;
-  company: string;
-  createdBy: string;
+  company_name: string;
+  company_id: string;
 }
 
 interface Payment {
   id: string;
-  escrowId: string;
+  escrow_id: string;
   amount: string;
   currency: string;
-  candidateWalletAddress: string;
-  transactionHash: string;
+  candidate_wallet_address: string;
+  transaction_hash: string;
   status: string;
-  createdAt: string;
-  updatedAt: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface Rating {
+  id: string;
+  rater_id: string;
+  ratee_id: string;
+  escrow_id: string;
+  rating: number;
+  comment: string;
+  created_at: string;
 }
 
 export default function ApplicationsPage() {
@@ -56,6 +59,7 @@ export default function ApplicationsPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [escrows, setEscrows] = useState<any[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [ratings, setRatings] = useState<Rating[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'pending' | 'accepted' | 'rejected'>('all');
 
@@ -75,32 +79,35 @@ export default function ApplicationsPage() {
 
   const fetchData = async () => {
     try {
-      const [appsRes, jobsRes, escrowRes, paymentsRes] = await Promise.all([
+      const [appsRes, jobsRes, escrowRes, paymentsRes, ratingsRes] = await Promise.all([
         fetch('/api/applications'),
         fetch('/api/jobs'),
         fetch('/api/escrow'),
         fetch(`/api/payments?companyId=${user?.id}`),
+        fetch(`/api/ratings?rateeId=${user?.id}`),
       ]);
 
-      if (appsRes.ok && jobsRes.ok && escrowRes.ok && paymentsRes.ok) {
+      if (appsRes.ok && jobsRes.ok && escrowRes.ok && paymentsRes.ok && ratingsRes.ok) {
         const allApps = await appsRes.json();
         const allJobs = await jobsRes.json();
         const allEscrows = await escrowRes.json();
         const allPayments = await paymentsRes.json();
+        const allRatings = await ratingsRes.json();
 
         // Filter applications for jobs created by this company
         const companyJobIds = allJobs
-          .filter((j: Job) => j.createdBy === user?.id)
+          .filter((j: Job) => j.company_id === user?.id)
           .map((j: Job) => j.id);
 
         const companyApps = allApps.filter((app: Application) =>
-          companyJobIds.includes(app.jobId)
+          companyJobIds.includes(app.job_id)
         );
 
         setApplications(companyApps);
         setJobs(allJobs);
         setEscrows(allEscrows);
         setPayments(allPayments);
+        setRatings(allRatings);
       }
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -110,14 +117,20 @@ export default function ApplicationsPage() {
   };
 
   const getPaymentForEscrow = (escrowId: string): Payment | undefined => {
-    return payments.find(p => p.escrowId === escrowId && p.status === 'completed');
+    return payments.find(p => p.escrow_id === escrowId && p.status === 'completed');
+  };
+
+  const getRatingsForEscrow = (escrowId: string): Rating[] => {
+    return ratings.filter(r => r.escrow_id === escrowId);
   };
 
   const handleDownloadResume = (app: Application) => {
-    const link = document.createElement('a');
-    link.href = app.resume.fileData;
-    link.download = app.resume.fileName;
-    link.click();
+    if (app.resume_url) {
+      const link = document.createElement('a');
+      link.href = app.resume_url;
+      link.download = `resume_${app.candidate_name}.pdf`;
+      link.click();
+    }
   };
 
   const getEscrowDetails = (escrowId: string) => {
@@ -219,8 +232,8 @@ export default function ApplicationsPage() {
               <div key={app.id} className="glass-dark rounded-xl p-6 hover:border-primary-500/50 transition-all">
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex-1">
-                    <h3 className="text-xl font-bold text-white mb-1">{app.candidateName}</h3>
-                    <p className="text-sm text-dark-400 mb-2">Applied for: {getJobTitle(app.jobId)}</p>
+                    <h3 className="text-xl font-bold text-white mb-1">{app.candidate_name}</h3>
+                    <p className="text-sm text-dark-400 mb-2">Applied for: {getJobTitle(app.job_id)}</p>
                     <div className="flex gap-4 text-sm text-dark-300">
                       <span>📧 {app.details.email}</span>
                       <span>📱 {app.details.phone}</span>
@@ -231,25 +244,25 @@ export default function ApplicationsPage() {
                     {app.status === 'pending' && (
                       <Clock size={20} className="text-yellow-400" />
                     )}
-                    {app.status === 'accepted' && !app.escrowContractId && (
+                    {app.status === 'accepted' && !app.escrow_contract_id && (
                       <CheckCircle size={20} className="text-green-400" />
                     )}
-                    {app.status === 'accepted' && app.escrowContractId && !app.contractAccepted && (
+                    {app.status === 'accepted' && app.escrow_contract_id && !app.contract_accepted && (
                       <Clock size={20} className="text-yellow-400" />
                     )}
-                    {app.status === 'accepted' && app.contractAccepted && (
+                    {app.status === 'accepted' && app.contract_accepted && (
                       <CheckCircle size={20} className="text-green-400" />
                     )}
                     <span className={`px-3 py-1 rounded-full text-xs font-bold capitalize ${
                       app.status === 'pending' ? 'bg-yellow-500/20 text-yellow-300' :
-                      app.status === 'accepted' && !app.escrowContractId ? 'bg-green-500/20 text-green-300' :
-                      app.status === 'accepted' && app.escrowContractId && !app.contractAccepted ? 'bg-yellow-500/20 text-yellow-300' :
+                      app.status === 'accepted' && !app.escrow_contract_id ? 'bg-green-500/20 text-green-300' :
+                      app.status === 'accepted' && app.escrow_contract_id && !app.contract_accepted ? 'bg-yellow-500/20 text-yellow-300' :
                       'bg-red-500/20 text-red-300'
                     }`}>
                       {app.status === 'pending' ? 'pending' :
-                       app.status === 'accepted' && !app.escrowContractId ? 'accepted' :
-                       app.status === 'accepted' && app.escrowContractId && !app.contractAccepted ? 'pending approval' :
-                       app.status === 'accepted' && app.contractAccepted ? 'hired' :
+                       app.status === 'accepted' && !app.escrow_contract_id ? 'accepted' :
+                       app.status === 'accepted' && app.escrow_contract_id && !app.contract_accepted ? 'pending approval' :
+                       app.status === 'accepted' && app.contract_accepted ? 'hired' :
                        app.status}
                     </span>
                   </div>
@@ -288,7 +301,7 @@ export default function ApplicationsPage() {
                     </>
                   )}
 
-                  {app.status === 'accepted' && !app.escrowContractId && (
+                  {app.status === 'accepted' && !app.escrow_contract_id && (
                     <button
                       onClick={() => router.push(`/escrow-create/${app.id}`)}
                       className="flex items-center gap-2 px-4 py-2 bg-accent-500/20 hover:bg-accent-500/30 text-accent-400 rounded-lg transition-all"
@@ -298,10 +311,10 @@ export default function ApplicationsPage() {
                     </button>
                   )}
 
-                  {app.status === 'accepted' && app.escrowContractId && !app.contractAccepted && (
+                  {app.status === 'accepted' && app.escrow_contract_id && !app.contract_accepted && (
                     <>
                       <button
-                        onClick={() => router.push(`/escrow-view/${app.escrowContractId}`)}
+                        onClick={() => router.push(`/escrow-view/${app.escrow_contract_id}`)}
                         className="flex items-center gap-2 px-4 py-2 bg-primary-500/20 hover:bg-primary-500/30 text-primary-400 rounded-lg transition-all"
                       >
                         <Download size={16} />
@@ -314,34 +327,34 @@ export default function ApplicationsPage() {
                     </>
                   )}
 
-                  {app.status === 'accepted' && app.contractAccepted && (
+                  {app.status === 'accepted' && app.contract_accepted && (
                     <div className="space-y-3 w-full">
                       <div className="px-4 py-2 bg-green-500/20 text-green-400 rounded-lg text-sm flex items-center gap-2 font-bold">
                         ✓ Candidate Hired
                       </div>
-                      {app.escrowContractId && (() => {
-                        const escrow = getEscrowDetails(app.escrowContractId);
+                      {app.escrow_contract_id && (() => {
+                        const escrow = getEscrowDetails(app.escrow_contract_id);
                         return escrow ? (
                           <div className="space-y-3">
                             <div className="grid grid-cols-3 gap-3 text-sm">
                               <div className="bg-dark-800/50 p-3 rounded-lg">
                                 <p className="text-dark-400 text-xs">Start Date</p>
-                                <p className="text-white font-bold">{new Date(escrow.startDate).toLocaleDateString()}</p>
+                                <p className="text-white font-bold">{new Date(escrow.start_date).toLocaleDateString()}</p>
                               </div>
                               <div className="bg-dark-800/50 p-3 rounded-lg">
                                 <p className="text-dark-400 text-xs">End Date</p>
-                                <p className="text-white font-bold">{new Date(escrow.endDate).toLocaleDateString()}</p>
+                                <p className="text-white font-bold">{new Date(escrow.end_date).toLocaleDateString()}</p>
                               </div>
                               <div className="bg-dark-800/50 p-3 rounded-lg">
                                 <p className="text-dark-400 text-xs">Days Left</p>
-                                <p className="text-white font-bold">{calculateDaysRemaining(escrow.endDate)} days</p>
+                                <p className="text-white font-bold">{calculateDaysRemaining(escrow.end_date)} days</p>
                               </div>
                             </div>
                             <div className="flex gap-2 flex-wrap">
                               <button
                                 onClick={() => {
                                   const element = document.createElement('a');
-                                  element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(`Contract Details\n\nJob: ${escrow.jobTitle}\nAmount: ${escrow.amount} ${escrow.currency}\nStart: ${new Date(escrow.startDate).toLocaleDateString()}\nEnd: ${new Date(escrow.endDate).toLocaleDateString()}\n\nDescription: ${escrow.description}\n\nTerms: ${escrow.terms}`));
+                                  element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(`Contract Details\n\nJob: ${escrow.job_title}\nAmount: ${escrow.amount} ${escrow.currency}\nStart: ${new Date(escrow.start_date).toLocaleDateString()}\nEnd: ${new Date(escrow.end_date).toLocaleDateString()}\n\nDescription: ${escrow.description}\n\nTerms: ${escrow.terms}`));
                                   element.setAttribute('download', `contract_${escrow.id}.txt`);
                                   element.style.display = 'none';
                                   document.body.appendChild(element);
@@ -377,13 +390,37 @@ export default function ApplicationsPage() {
                                   </div>
                                   <div className="flex justify-between">
                                     <span className="text-dark-400">Transaction:</span>
-                                    <span className="text-accent-300 font-mono">{getPaymentForEscrow(escrow.id)?.transactionHash?.substring(0, 16)}...</span>
+                                    <span className="text-accent-300 font-mono">{getPaymentForEscrow(escrow.id)?.transaction_hash?.substring(0, 16)}...</span>
                                   </div>
                                   <div className="flex justify-between">
                                     <span className="text-dark-400">Sent:</span>
-                                    <span className="text-white">{new Date(getPaymentForEscrow(escrow.id)?.updatedAt || '').toLocaleDateString()}</span>
+                                    <span className="text-white">{new Date(getPaymentForEscrow(escrow.id)?.updated_at || '').toLocaleDateString()}</span>
                                   </div>
                                 </div>
+                              </div>
+                            )}
+
+                            {getRatingsForEscrow(escrow.id).length > 0 && (
+                              <div className="mt-3 p-3 bg-yellow-500/10 border border-yellow-500/30 rounded-lg">
+                                <p className="text-yellow-300 font-bold text-sm mb-2">⭐ Candidate Rating</p>
+                                {getRatingsForEscrow(escrow.id).map((rating) => (
+                                  <div key={rating.id} className="space-y-2 text-xs">
+                                    <div className="flex justify-between">
+                                      <span className="text-dark-400">Rating:</span>
+                                      <span className="text-yellow-300 font-bold">{rating.rating} / 5 stars</span>
+                                    </div>
+                                    {rating.comment && (
+                                      <div className="flex justify-between">
+                                        <span className="text-dark-400">Comment:</span>
+                                        <span className="text-white">{rating.comment}</span>
+                                      </div>
+                                    )}
+                                    <div className="flex justify-between">
+                                      <span className="text-dark-400">Rated:</span>
+                                      <span className="text-white">{new Date(rating.created_at).toLocaleDateString()}</span>
+                                    </div>
+                                  </div>
+                                ))}
                               </div>
                             )}
                           </div>

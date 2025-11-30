@@ -12,28 +12,28 @@ import { useTonWallet } from '@/hooks/useTonWallet';
 
 interface Escrow {
   id: string;
-  applicationId: string;
-  companyId: string;
-  candidateId: string;
-  jobTitle: string;
+  application_id: string;
+  company_id: string;
+  candidate_id: string;
+  job_title: string;
   amount: string;
   currency: string;
   status: string;
-  confirmationStatus: string;
+  confirmation_status: string;
 }
 
 interface Payment {
   id: string;
-  escrowId: string;
-  companyId: string;
-  candidateId: string;
+  escrow_id: string;
+  company_id: string;
+  candidate_id: string;
   amount: string;
   currency: string;
-  candidateWalletAddress: string | null;
-  transactionHash: string | null;
+  candidate_wallet_address: string | null;
+  transaction_hash: string | null;
   status: string;
-  createdAt: string;
-  updatedAt: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export default function PaymentPage() {
@@ -81,7 +81,7 @@ export default function PaymentPage() {
 
         const foundEscrow = escrows.find((e: Escrow) => e.id === escrowId);
         const foundPayment = payments[0] || null;
-        const company = users.find((u: any) => u.id === foundEscrow?.companyId);
+        const company = users.find((u: any) => u.id === foundEscrow?.company_id);
 
         setEscrow(foundEscrow);
         setPayment(foundPayment);
@@ -94,9 +94,9 @@ export default function PaymentPage() {
             if (user?.role === 'candidate') {
               setShowCoinAnimation(true);
             }
-          } else if (foundPayment.candidateWalletAddress) {
+          } else if (foundPayment.candidate_wallet_address) {
             setStep('send_payment');
-            setCandidateWallet(foundPayment.candidateWalletAddress);
+            setCandidateWallet(foundPayment.candidate_wallet_address);
           } else {
             setStep('request_wallet');
           }
@@ -129,7 +129,7 @@ export default function PaymentPage() {
             body: JSON.stringify({
               escrowId,
               companyId: user?.id,
-              candidateId: escrow?.candidateId,
+              candidateId: escrow?.candidate_id,
               amount: escrow?.amount,
               currency: escrow?.currency,
               status: 'wallet_requested',
@@ -147,7 +147,7 @@ export default function PaymentPage() {
     };
 
     createPaymentRecord();
-  }, [companyWallet, step, payment, escrowId, user?.id, escrow?.candidateId, escrow?.amount, escrow?.currency]);
+  }, [companyWallet, step, payment, escrowId, user?.id, escrow?.candidate_id, escrow?.amount, escrow?.currency]);
 
   const handleRequestWallet = async () => {
     // In a real app, this would send a notification to the candidate
@@ -252,8 +252,8 @@ export default function PaymentPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          companyId: escrow?.companyId,
-          candidateId: user?.id,
+          raterId: user?.id,
+          rateeId: escrow?.company_id,
           escrowId: escrowId,
           rating,
           comment,
@@ -309,7 +309,7 @@ export default function PaymentPage() {
 
       <RatingModal
         isOpen={showRatingModal}
-        companyId={escrow?.companyId || ''}
+        companyId={escrow?.company_id || ''}
         candidateId={user?.id || ''}
         escrowId={escrowId}
         companyName={companyName}
@@ -331,7 +331,7 @@ export default function PaymentPage() {
         {/* Header */}
         <div className="mb-8 animate-fadeInUp">
           <h1 className="text-2xl sm:text-4xl font-bold gradient-text mb-2">Payment Processing</h1>
-          <p className="text-xs sm:text-sm text-dark-300">Complete payment for {escrow.jobTitle}</p>
+          <p className="text-xs sm:text-sm text-dark-300">Complete payment for {escrow.job_title}</p>
         </div>
 
         {/* Payment Details */}
@@ -339,7 +339,7 @@ export default function PaymentPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
             <div className="bg-dark-800/50 p-4 rounded-lg">
               <p className="text-dark-400 text-xs sm:text-sm mb-2">Position</p>
-              <p className="text-white font-bold">{escrow.jobTitle}</p>
+              <p className="text-white font-bold">{escrow.job_title}</p>
             </div>
             <div className="bg-dark-800/50 p-4 rounded-lg">
               <p className="text-dark-400 text-xs sm:text-sm mb-2">Payment Amount</p>
@@ -540,14 +540,14 @@ export default function PaymentPage() {
                       <div>
                         <p className="text-dark-400 text-xs mb-1">Recipient Wallet (Candidate Address)</p>
                         <div className="bg-dark-800/50 p-2 rounded">
-                          <p className="text-primary-300 font-mono text-xs break-all">{payment.candidateWalletAddress}</p>
+                          <p className="text-primary-300 font-mono text-xs break-all">{payment.candidate_wallet_address}</p>
                         </div>
                       </div>
 
                       <div>
                         <p className="text-dark-400 text-xs mb-1">Transaction Hash</p>
                         <div className="bg-dark-800/50 p-2 rounded">
-                          <p className="text-accent-300 font-mono text-xs break-all">{payment.transactionHash}</p>
+                          <p className="text-accent-300 font-mono text-xs break-all">{payment.transaction_hash}</p>
                         </div>
                       </div>
 
@@ -558,7 +558,7 @@ export default function PaymentPage() {
 
                       <div>
                         <p className="text-dark-400 text-xs mb-1">Sent At</p>
-                        <p className="text-white font-bold">{new Date(payment.updatedAt).toLocaleString()}</p>
+                        <p className="text-white font-bold">{new Date(payment.updated_at).toLocaleString()}</p>
                       </div>
                     </div>
                   </div>

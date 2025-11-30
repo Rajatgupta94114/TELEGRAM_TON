@@ -1,9 +1,9 @@
-import { getJobs, saveJobs } from '@/lib/db';
+import { getAllJobs, createJob } from '@/lib/supabase';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function GET() {
   try {
-    const jobs = getJobs();
+    const jobs = await getAllJobs();
     return NextResponse.json(jobs);
   } catch (error) {
     console.error('Get jobs error:', error);
@@ -25,30 +25,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const jobs = getJobs();
-    const jobId = `job_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-
-    const now = new Date().toISOString();
-    const newJob = {
-      id: jobId,
+    const newJob = await createJob({
       title,
       description,
-      company,
+      company_name: company,
       location,
       salary: salary || null,
-      jobType,
+      job_type: jobType,
       skills: skills || [],
-      createdBy,
-      budget: salary || null,
-      currency: 'TON',
-      status: 'open',
-      createdAt: now,
-      updatedAt: now,
-      applicants: 0,
-    };
-
-    jobs.push(newJob);
-    saveJobs(jobs);
+      company_id: createdBy,
+    });
 
     return NextResponse.json(newJob);
   } catch (error) {

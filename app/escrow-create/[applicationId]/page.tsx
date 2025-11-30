@@ -8,9 +8,9 @@ import { ArrowLeft, FileText, Calendar, DollarSign } from 'lucide-react';
 
 interface Application {
   id: string;
-  jobId: string;
-  candidateId: string;
-  candidateName: string;
+  job_id: string;
+  candidate_id: string;
+  candidate_name: string;
   details: {
     email: string;
     phone: string;
@@ -21,6 +21,7 @@ interface Job {
   id: string;
   title: string;
   salary: string;
+  company_name: string;
 }
 
 interface EscrowData {
@@ -69,7 +70,7 @@ export default function EscrowCreatePage() {
         const jobs = await jobsRes.json();
 
         const app = apps.find((a: Application) => a.id === applicationId);
-        const jobData = jobs.find((j: Job) => j.id === app?.jobId);
+        const jobData = jobs.find((j: Job) => j.id === app?.job_id);
 
         setApplication(app);
         setJob(jobData);
@@ -118,7 +119,7 @@ export default function EscrowCreatePage() {
         body: JSON.stringify({
           applicationId,
           companyId: user?.id,
-          candidateId: application?.candidateId,
+          candidateId: application?.candidate_id,
           jobTitle: escrowData.jobTitle,
           startDate: escrowData.startDate,
           endDate: escrowData.endDate,
@@ -133,14 +134,20 @@ export default function EscrowCreatePage() {
         const escrow = await response.json();
         
         // Update application with escrow contract ID
-        await fetch('/api/applications', {
+        const updateRes = await fetch('/api/applications', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             id: applicationId,
-            escrowContractId: escrow.id,
+            escrow_contract_id: escrow.id,
           }),
         });
+
+        if (!updateRes.ok) {
+          console.error('Failed to update application with escrow contract ID');
+          const errorData = await updateRes.json();
+          console.error('Update error:', errorData);
+        }
         
         // Send notification to candidate
         await fetch('/api/notifications', {
@@ -148,10 +155,10 @@ export default function EscrowCreatePage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             senderId: user?.id,
-            recipientId: application?.candidateId,
+            recipientId: application?.candidate_id,
             type: 'escrow_created',
             title: 'New Escrow Contract',
-            message: `${user?.name || 'A company'} has created an escrow contract for the position of ${escrow.jobTitle}. Please review and approve the contract.`,
+            message: `${user?.name || 'A company'} has created an escrow contract for the position of ${escrow.job_title}. Please review and approve the contract.`,
             escrowId: escrow.id,
             applicationId: applicationId,
           }),
@@ -211,7 +218,7 @@ export default function EscrowCreatePage() {
         <div className="mb-8 animate-fadeInUp">
           <h1 className="text-4xl font-bold mb-2 gradient-text">Create Escrow Contract</h1>
           <p className="text-dark-300">
-            Set up a secure contract for {application.candidateName}
+            Set up a secure contract for {application.candidate_name}
           </p>
         </div>
 
@@ -221,7 +228,7 @@ export default function EscrowCreatePage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <p className="text-dark-400 text-sm">Name</p>
-              <p className="text-white font-bold">{application.candidateName}</p>
+              <p className="text-white font-bold">{application.candidate_name}</p>
             </div>
             <div>
               <p className="text-dark-400 text-sm">Email</p>
